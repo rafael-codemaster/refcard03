@@ -3,14 +3,14 @@ services:
     image: mariadb
     container_name: bbw-mariadb-trips-dev
     environment:
-      - MYSQL_ROOT_PASSWORD=bbw123
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD:?DB_PASSWORD setzen}
       - MYSQL_DATABASE=db_biztrips
     ports:
       - "3306:3306"
     volumes:
       - ./database:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -uroot -pbbw123 || exit 1"]
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -38,6 +38,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: mariadb
       SPRING_DATASOURCE_URL: jdbc:mariadb://bbw-mariadb-trips-dev:3306/db_biztrips
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
       APP_STORAGE_LOCATION: /app/uploads
     ports:
       - "8080:8080"

@@ -1,7 +1,9 @@
 {
   "family": "biztrips-backend",
   "networkMode": "awsvpc",
-  "requiresCompatibilities": ["FARGATE"],
+  "requiresCompatibilities": [
+    "FARGATE"
+  ],
   "cpu": "512",
   "memory": "1024",
   "executionRoleArn": "arn:aws:iam::__AWS_ACCOUNT_ID__:role/LabRole",
@@ -9,12 +11,30 @@
     {
       "name": "biztrips-backend",
       "image": "__AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/biztrips-backend:latest",
-      "portMappings": [{ "containerPort": 8080, "protocol": "tcp" }],
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
       "essential": true,
       "environment": [
-        { "name": "SPRING_PROFILES_ACTIVE", "value": "mariadb" },
-        { "name": "SPRING_DATASOURCE_URL", "value": "jdbc:mariadb://__RDS_ENDPOINT__:3306/db_biztrips" },
-        { "name": "SPRING_DATASOURCE_USERNAME", "value": "admin" }
+        {
+          "name": "SPRING_PROFILES_ACTIVE",
+          "value": "mariadb,s3"
+        },
+        {
+          "name": "SPRING_DATASOURCE_URL",
+          "value": "jdbc:mariadb://__RDS_ENDPOINT__:3306/db_biztrips"
+        },
+        {
+          "name": "SPRING_DATASOURCE_USERNAME",
+          "value": "admin"
+        },
+        {
+          "name": "APP_STORAGE_BUCKET",
+          "value": "refcard05-photos-__AWS_ACCOUNT_ID__-__AWS_REGION__"
+        }
       ],
       "secrets": [
         {
@@ -23,7 +43,10 @@
         }
       ],
       "healthCheck": {
-        "command": ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health > /dev/null || exit 1"],
+        "command": [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:8080/actuator/health > /dev/null || exit 1"
+        ],
         "interval": 30,
         "timeout": 5,
         "retries": 3,
@@ -38,5 +61,6 @@
         }
       }
     }
-  ]
+  ],
+  "taskRoleArn": "arn:aws:iam::__AWS_ACCOUNT_ID__:role/LabRole"
 }
