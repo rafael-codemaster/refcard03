@@ -1,0 +1,48 @@
+name: RefCard05 S3-Fototest
+on:
+  workflow_dispatch:
+  push:
+    branches: [refcard05-nachweise]
+    paths: ['.github/workflows/refcard05-fototest.yml']
+permissions:
+  contents: read
+concurrency: refcard05-fototest
+jobs:
+  fototest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: us-east-1
+          allowed-account-ids: '471112689401'
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+      - name: Mitarbeiterfoto über Spring Boot in S3 prüfen
+        env:
+          ALB_DNS: ${{ vars.ALB_DNS }}
+        run: |
+          set -euo pipefail
+          base="http://$ALB_DNS/v1/employees"
+          marker=refcard05-fototest-20261202
+          id=$(curl -fsS "$base" | jq -r --arg u "$marker" '[.[]|select(.username==$u)][0].id // empty')
+          if [[ -z "$id" ]]; then
+            id=$(curl -fsS -H 'Content-Type: application/json' -d "{\"name\":\"RefCard05 Fototest\",\"username\":\"$marker\"}" "$base" | jq -er .id)
+          fi
+          echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9kAAAAASUVORK5CYII=' | base64 -d > test.png
+          curl -fsS -F 'file=@test.png;type=image/png' "$base/$id/photo"
+          name=$(curl -fsS "$base/$id" | jq -er .profilePictureFilename)
+          bucket="refcard05-photos-$(aws sts get-caller-identity --query Account --output text)-us-east-1"
+          bytes=$(aws s3api head-object --bucket "$bucket" --key "photos/$name" --query ContentLength --output text)
+          curl -fsS "$base/$id/photo" -o download.png
+          cmp test.png download.png
+          {
+            echo '### S3-Fotonachweis · RefCard05'
+            echo '| Prüfung | Ergebnis |'
+            echo '|---|---|'
+            echo "| MariaDB-Mitarbeiter | RefCard05 Fototest, ID $id |"
+            echo "| S3-Bucket | $bucket |"
+            echo "| S3-Schlüssel | photos/$name |"
+            echo "| Objektgrösse | $bytes Bytes |"
+            echo '| API-Download | Byte für Byte identisch mit dem Upload |'
+          } >> "$GITHUB_STEP_SUMMARY"
