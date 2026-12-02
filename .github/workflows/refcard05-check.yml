@@ -1,0 +1,70 @@
+name: RefCard05 Funktionsnachweise
+on:
+  workflow_dispatch:
+  push:
+    branches: [refcard05-nachweise]
+    paths: ['.github/workflows/refcard05-check.yml']
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: backend}
+      - uses: actions/checkout@v4
+        with: {repository: rafael-codemaster/refcard05-frontend, path: frontend, ref: main}
+      - name: Lokalen Stack starten und über nginx testen
+        working-directory: backend/refcard05
+        run: |
+          export DB_PASSWORD="$(openssl rand -hex 24)"
+          docker compose up --build --wait --wait-timeout 300
+          curl -fsS http://localhost:3000/ | grep -qi 'Business Trips'
+          curl -fsS http://localhost:3000/v1/trips | jq -e 'type=="array"'
+          echo '### Docker Compose – nginx, Spring Boot und MariaDB' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          docker compose ps >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+  aws:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: us-east-1
+          allowed-account-ids: '471112689401'
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+      - name: AWS-Ressourcen und Anwendung lesend prüfen
+        env:
+          ALB_DNS: ${{ vars.ALB_DNS }}
+        run: |
+          set -euo pipefail
+          base="http://$ALB_DNS"
+          for i in $(seq 1 80); do
+            if curl -fsS --max-time 5 "$base/" | grep -qi 'Business Trips' && curl -fsS --max-time 5 "$base/v1/trips" | jq -e 'type=="array"' >/dev/null; then break; fi
+            sleep 10
+          done
+          curl -fsS "$base/" | grep -qi 'Business Trips'
+          curl -fsS "$base/v1/trips" | jq -e 'type=="array"'
+          bucket="refcard05-photos-$(aws sts get-caller-identity --query Account --output text)-us-east-1"
+          {
+            echo '### AWS-Liveprüfung · us-east-1'
+            echo "| Funktion | Ergebnis |"
+            echo "|---|---|"
+            echo "| nginx-Frontend | $base/ erreichbar |"
+            echo "| Spring Boot und MariaDB | GET /v1/trips liefert JSON |"
+            echo "| S3-Bucket | $bucket |"
+            echo '### Laufende AWS-Ressourcen'
+            echo '~~~'
+            aws s3api get-public-access-block --bucket "$bucket" --output json
+            aws ecs describe-services --cluster biztrips-backend-cluster --services biztrips-frontend-service biztrips-backend-service --query 'services[].[serviceName,runningCount,desiredCount]' --output text
+            aws rds describe-db-instances --db-instance-identifier biztrips-backend-db --query 'DBInstances[].[DBInstanceIdentifier,Engine,DBInstanceStatus,PubliclyAccessible]' --output text
+            for repo in biztrips-frontend biztrips-backend; do
+              echo "$repo"
+              aws ecr describe-images --repository-name "$repo" --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags' --output text
+            done
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
