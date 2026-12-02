@@ -1,7 +1,7 @@
 package ch.bbw.trips.repo;
 
 import ch.bbw.trips.ex.TriptNotFoundException;
-import ch.bbw.trips.storage.FileStorageService;
+import ch.bbw.trips.storage.PhotoStorage;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.slf4j.Logger;
@@ -34,7 +34,7 @@ public class EmployeeController {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
-    private FileStorageService fileStorageService;
+    private PhotoStorage photoStorage;
 
     @PostMapping("/signIn")
     @ResponseStatus(HttpStatus.OK)
@@ -112,9 +112,9 @@ public class EmployeeController {
     ResponseEntity<Void> uploadPhoto(@PathVariable Long id, @RequestParam("file") MultipartFile file) throws IOException {
         Employee employee = employeeRepository.findById(id).orElseThrow(() -> new TriptNotFoundException(id));
         String previous = employee.getProfilePictureFilename();
-        employee.setProfilePictureFilename(fileStorageService.store(file));
+        employee.setProfilePictureFilename(photoStorage.store(file));
         employeeRepository.save(employee);
-        fileStorageService.delete(previous);
+        photoStorage.delete(previous);
         return ResponseEntity.ok().build();
     }
 
@@ -125,7 +125,7 @@ public class EmployeeController {
         if (filename == null) {
             return ResponseEntity.notFound().build();
         }
-        Resource resource = fileStorageService.load(filename);
+        Resource resource = photoStorage.load(filename);
         MediaType contentType = MediaTypeFactory.getMediaType(filename).orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
                 .contentType(contentType)
@@ -135,7 +135,7 @@ public class EmployeeController {
     @DeleteMapping("/employees/{id}/photo")
     ResponseEntity<Void> deletePhoto(@PathVariable Long id) throws IOException {
         Employee employee = employeeRepository.findById(id).orElseThrow(() -> new TriptNotFoundException(id));
-        fileStorageService.delete(employee.getProfilePictureFilename());
+        photoStorage.delete(employee.getProfilePictureFilename());
         employee.setProfilePictureFilename(null);
         employeeRepository.save(employee);
         return ResponseEntity.noContent().build();

@@ -1,0 +1,42 @@
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: db_biztrips
+      MARIADB_USER: trips
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  backend:
+    build: ..
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: mariadb
+      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/db_biztrips
+      SPRING_DATASOURCE_USERNAME: trips
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD setzen}
+    volumes:
+      - photos:/app/uploads
+  frontend:
+    build:
+      context: ${FRONTEND_DIR:-../../frontend}
+      args:
+        VITE_API_BASE_URL: /
+    ports:
+      - "127.0.0.1:3000:80"
+    volumes:
+      - ./nginx-local.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  database:
+  photos:

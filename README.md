@@ -1,5 +1,7 @@
 # RefCard 03/04 – BusinessTrips Backend (Spring Boot + MariaDB)
 
+[RefCard05 – Setup, Betrieb und Nachweise](refcard05/README.md)
+
 [![CI/CD Backend](https://github.com/rafael-codemaster/refcard03/actions/workflows/deploy.yml/badge.svg)](https://github.com/rafael-codemaster/refcard03/actions/workflows/deploy.yml)
 
 REST-Backend der BusinessTrips-App (Mitarbeitende, Business Trips, Flüge, Meetings, Mitarbeiterfotos) mit CI/CD über GitHub Actions nach **AWS EC2**, **Docker Hub** und **AWS ECS (Fargate) + RDS**.

@@ -1,0 +1,30 @@
+name: RefCard05 AWS setup
+on:
+  workflow_dispatch:
+  push:
+    branches: [refcard05-fullstack]
+    paths: ['.github/workflows/refcard05-setup.yml']
+permissions:
+  contents: read
+concurrency: refcard05-provision
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: backend
+      - uses: actions/checkout@v4
+        with:
+          repository: rafael-codemaster/refcard05-frontend
+          ref: e23bed2dd69617c08314a47f9156ca118776af8e
+          path: frontend
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: us-east-1
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          allowed-account-ids: '471112689401'
+      - run: bash backend/refcard05/setup.sh

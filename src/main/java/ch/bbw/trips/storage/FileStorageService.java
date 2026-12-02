@@ -13,21 +13,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * Legt Mitarbeiterfotos im Dateisystem unter {@code app.storage.location} ab.
  * Vorstufe zu S3 (RefCard 05): store() liefert eine Referenz, load() eine Resource.
  */
 @Service
-public class FileStorageService {
-
-    // Endung wird aus dem geprüften Content-Type abgeleitet, nie aus dem Original-Dateinamen
-    private static final Map<String, String> ALLOWED_TYPES = Map.of(
-            "image/png", "png",
-            "image/jpeg", "jpg",
-            "image/webp", "webp");
+@org.springframework.context.annotation.Profile("!s3")
+public class FileStorageService extends PhotoStorage {
 
     private final Path root;
 
@@ -37,20 +30,7 @@ public class FileStorageService {
     }
 
     public String store(MultipartFile file) throws IOException {
-        if (file == null || file.isEmpty()) {
-            throw new StorageException("Datei ist leer");
-        }
-        String extension = ALLOWED_TYPES.get(file.getContentType());
-        if (extension == null) {
-            throw new StorageException("Nicht unterstützter Dateityp: " + file.getContentType());
-        }
-        try (InputStream in = file.getInputStream()) {
-            if (!hasImageSignature(in.readNBytes(12), extension)) {
-                throw new StorageException("Dateiinhalt passt nicht zum Typ " + file.getContentType());
-            }
-        }
-
-        String filename = UUID.randomUUID() + "." + extension;
+        String filename = validatedFilename(file);
         Path target = resolveInsideRoot(filename);
         try (InputStream in = file.getInputStream()) {
             Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
@@ -82,26 +62,4 @@ public class FileStorageService {
         return target;
     }
 
-    private static boolean hasImageSignature(byte[] header, String extension) {
-        return switch (extension) {
-            case "png" -> startsWith(header, 0x89, 'P', 'N', 'G');
-            case "jpg" -> startsWith(header, 0xFF, 0xD8, 0xFF);
-            case "webp" -> startsWith(header, 'R', 'I', 'F', 'F')
-                    && header.length >= 12
-                    && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
-            default -> false;
-        };
-    }
-
-    private static boolean startsWith(byte[] header, int... signature) {
-        if (header.length < signature.length) {
-            return false;
-        }
-        for (int i = 0; i < signature.length; i++) {
-            if ((header[i] & 0xFF) != signature[i]) {
-                return false;
-            }
-        }
-        return true;
-    }
 }
